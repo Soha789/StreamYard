@@ -1,0 +1,746 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>MeetSpace – Video Meeting App with Recording</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <!-- Jitsi External API -->
+    <script src="https://meet.jit.si/external_api.js"></script>
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --bg-dark: #050816;
+            --bg-card: #0f172a;
+            --accent: #3b82f6;
+            --accent-soft: rgba(59, 130, 246, 0.12);
+            --text-main: #e5e7eb;
+            --text-muted: #9ca3af;
+            --danger: #ef4444;
+            --border-subtle: #1f2937;
+            --shadow-soft: 0 18px 45px rgba(0, 0, 0, 0.55);
+            --radius-lg: 18px;
+            --radius-full: 999px;
+        }
+
+        body {
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+            background: radial-gradient(circle at top left, #1f2937 0, #020617 50%, #020617 100%);
+            color: var(--text-main);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: stretch;
+            padding: 18px;
+        }
+
+        .app-shell {
+            width: 100%;
+            max-width: 1200px;
+            background: linear-gradient(135deg, rgba(15,23,42,0.96), rgba(15,23,42,0.94));
+            border-radius: 24px;
+            border: 1px solid rgba(148,163,184,0.25);
+            box-shadow: var(--shadow-soft);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .app-header {
+            padding: 16px 22px;
+            border-bottom: 1px solid var(--border-subtle);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            background: radial-gradient(circle at top left, rgba(59,130,246,0.25), transparent 55%);
+        }
+
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .brand-logo {
+            width: 34px;
+            height: 34px;
+            border-radius: 14px;
+            background: conic-gradient(from 145deg, #3b82f6, #22c55e, #a855f7, #3b82f6);
+            padding: 2px;
+        }
+
+        .brand-logo-inner {
+            width: 100%;
+            height: 100%;
+            border-radius: 12px;
+            background: radial-gradient(circle at 30% 20%, #ffffff 0, #bfdbfe 25%, #1d4ed8 100%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 16px;
+            font-weight: 700;
+            color: #0f172a;
+        }
+
+        .brand-text h1 {
+            font-size: 18px;
+            font-weight: 600;
+            letter-spacing: 0.02em;
+        }
+
+        .brand-text span {
+            display: block;
+            font-size: 11px;
+            color: var(--text-muted);
+        }
+
+        .status-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 12px;
+            border-radius: var(--radius-full);
+            background: rgba(22,163,74,0.1);
+            border: 1px solid rgba(34,197,94,0.35);
+            font-size: 11px;
+            color: #bbf7d0;
+        }
+
+        .status-dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 999px;
+            background: #22c55e;
+            box-shadow: 0 0 0 4px rgba(34,197,94,0.25);
+        }
+
+        .app-main {
+            display: grid;
+            grid-template-columns: minmax(280px, 340px) 1fr;
+            min-height: 460px;
+        }
+
+        @media (max-width: 880px) {
+            .app-main {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .sidebar {
+            padding: 18px 18px 20px 20px;
+            border-right: 1px solid var(--border-subtle);
+            background: radial-gradient(circle at bottom left, rgba(56,189,248,0.1), transparent 55%);
+        }
+
+        @media (max-width: 880px) {
+            .sidebar {
+                border-right: none;
+                border-bottom: 1px solid var(--border-subtle);
+            }
+        }
+
+        .content {
+            padding: 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .card {
+            background: radial-gradient(circle at top left, rgba(15,23,42,0.0001), rgba(15,23,42,0.96));
+            border-radius: var(--radius-lg);
+            border: 1px solid rgba(148,163,184,0.4);
+            padding: 16px 16px 14px;
+            box-shadow: 0 12px 30px rgba(15,23,42,0.7);
+        }
+
+        .card-header {
+            margin-bottom: 14px;
+        }
+
+        .card-title {
+            font-size: 15px;
+            font-weight: 600;
+        }
+
+        .card-subtitle {
+            font-size: 12px;
+            color: var(--text-muted);
+            margin-top: 3px;
+        }
+
+        .form-group {
+            margin-bottom: 10px;
+        }
+
+        .form-label {
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            color: var(--text-muted);
+            margin-bottom: 5px;
+            display: block;
+        }
+
+        .input-row {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .input-field {
+            flex: 1;
+            background: rgba(15,23,42,0.95);
+            border-radius: 11px;
+            border: 1px solid rgba(55,65,81,0.85);
+            padding: 10px 11px;
+            font-size: 13px;
+            color: var(--text-main);
+            outline: none;
+            transition: border 0.16s ease, box-shadow 0.16s ease, background 0.16s ease;
+        }
+
+        .input-field::placeholder {
+            color: #6b7280;
+        }
+
+        .input-field:focus {
+            border-color: var(--accent);
+            box-shadow: 0 0 0 1px rgba(59,130,246,0.5);
+            background: rgba(15,23,42,1);
+        }
+
+        .btn-primary {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 7px;
+            padding: 10px 14px;
+            border-radius: 12px;
+            border: none;
+            background: radial-gradient(circle at 20% 0%, #60a5fa, #2563eb);
+            color: #eff6ff;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            box-shadow: 0 10px 22px rgba(37,99,235,0.65);
+            transition: transform 0.1s ease, box-shadow 0.1s ease, filter 0.15s ease;
+            min-width: 120px;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-1px);
+            filter: brightness(1.05);
+            box-shadow: 0 14px 28px rgba(37,99,235,0.75);
+        }
+
+        .btn-primary:active {
+            transform: translateY(0);
+            box-shadow: 0 8px 18px rgba(15,23,42,0.9);
+        }
+
+        .btn-secondary {
+            border-radius: 999px;
+            border: 1px solid rgba(148,163,184,0.5);
+            background: rgba(15,23,42,0.9);
+            padding: 7px 11px;
+            font-size: 11px;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            color: var(--text-muted);
+            cursor: pointer;
+            margin-top: 6px;
+        }
+
+        .btn-secondary span {
+            font-size: 14px;
+        }
+
+        .btn-record {
+            border-color: rgba(239,68,68,0.6);
+            color: #fecaca;
+        }
+
+        .btn-record.active {
+            background: rgba(239,68,68,0.18);
+            color: #fee2e2;
+        }
+
+        .hint {
+            font-size: 11px;
+            color: var(--text-muted);
+            margin-top: 4px;
+        }
+
+        .hint code {
+            background: rgba(15,23,42,1);
+            padding: 2px 5px;
+            border-radius: 6px;
+            border: 1px solid rgba(55,65,81,0.85);
+            font-size: 11px;
+        }
+
+        .pill-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-top: 6px;
+            margin-bottom: 6px;
+        }
+
+        .pill {
+            font-size: 11px;
+            padding: 6px 10px;
+            border-radius: 999px;
+            border: 1px solid rgba(148,163,184,0.5);
+            background: rgba(15,23,42,0.9);
+            color: #e5e7eb;
+        }
+
+        .pill .dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 999px;
+            display: inline-block;
+            margin-right: 4px;
+            background: #38bdf8;
+        }
+
+        .checklist {
+            list-style: none;
+            font-size: 12px;
+            color: var(--text-muted);
+            margin-top: 8px;
+        }
+
+        .checklist li {
+            display: flex;
+            align-items: flex-start;
+            gap: 6px;
+            margin-bottom: 5px;
+        }
+
+        .check-icon {
+            font-size: 13px;
+            color: #4ade80;
+            margin-top: 1px;
+        }
+
+        .meeting-wrapper {
+            flex: 1;
+            border-radius: 18px;
+            border: 1px solid rgba(75,85,99,0.9);
+            background: radial-gradient(circle at top, rgba(15,23,42,0.3), #020617);
+            padding: 10px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            min-height: 260px;
+        }
+
+        .meeting-placeholder {
+            flex: 1;
+            border-radius: 14px;
+            border: 1px dashed rgba(75,85,99,0.85);
+            background: repeating-linear-gradient(
+                    135deg,
+                    rgba(15,23,42,1),
+                    rgba(15,23,42,1) 12px,
+                    rgba(17,24,39,1) 12px,
+                    rgba(17,24,39,1) 24px
+            );
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            padding: 18px;
+        }
+
+        .meeting-placeholder-inner {
+            max-width: 320px;
+        }
+
+        .meeting-placeholder h2 {
+            font-size: 16px;
+            margin-bottom: 6px;
+        }
+
+        .meeting-placeholder p {
+            font-size: 12px;
+            color: var(--text-muted);
+        }
+
+        .meeting-placeholder span.badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 5px 9px;
+            border-radius: 999px;
+            background: var(--accent-soft);
+            color: #bfdbfe;
+            font-size: 11px;
+            margin-bottom: 8px;
+        }
+
+        #meet {
+            flex: 1;
+            border-radius: 14px;
+            overflow: hidden;
+        }
+
+        .meeting-meta {
+            font-size: 11px;
+            color: var(--text-muted);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .tag {
+            padding: 4px 8px;
+            border-radius: 999px;
+            border: 1px solid rgba(148,163,184,0.5);
+            font-size: 10px;
+            text-transform: uppercase;
+            letter-spacing: 0.12em;
+        }
+
+        .tag-primary {
+            border-color: rgba(59,130,246,0.8);
+            color: #bfdbfe;
+        }
+
+        .danger-text {
+            color: #fecaca;
+        }
+
+        .record-info {
+            font-size: 11px;
+            color: #fca5a5;
+        }
+    </style>
+</head>
+<body>
+<div class="app-shell">
+    <!-- HEADER -->
+    <header class="app-header">
+        <div class="brand">
+            <div class="brand-logo">
+                <div class="brand-logo-inner">M</div>
+            </div>
+            <div class="brand-text">
+                <h1>MeetSpace</h1>
+                <span>Google Meet style video calls – powered by Jitsi</span>
+            </div>
+        </div>
+        <div class="status-pill">
+            <span class="status-dot"></span>
+            <span>Secure • Encrypted via Jitsi</span>
+        </div>
+    </header>
+
+    <!-- MAIN -->
+    <div class="app-main">
+        <!-- LEFT SIDEBAR -->
+        <aside class="sidebar">
+            <div class="card">
+                <div class="card-header">
+                    <div class="card-title">Start or Join a Meeting</div>
+                    <div class="card-subtitle">
+                        Room name + your display name likho, phir <b>Start Meeting</b> dabao.
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label" for="room-name">Room Name</label>
+                    <input
+                            id="room-name"
+                            class="input-field"
+                            type="text"
+                            placeholder="Example: smartnest-team-room"
+                    >
+                    <div class="hint">
+                        Aik unique naam use karo, jaise <code>family-class-01</code>.
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label" for="user-name">Your Name</label>
+                    <input
+                            id="user-name"
+                            class="input-field"
+                            type="text"
+                            placeholder="Your display name"
+                    >
+                </div>
+
+                <div class="form-group">
+                    <div class="input-row">
+                        <button id="start-btn" class="btn-primary">
+                            <span>▶</span>
+                            <span>Start Meeting</span>
+                        </button>
+                        <button id="leave-btn" class="btn-secondary" type="button">
+                            <span>⏹</span>
+                            <span>Leave</span>
+                        </button>
+                        <button id="record-btn" class="btn-secondary btn-record" type="button">
+                            <span>⏺</span>
+                            <span>Start Recording</span>
+                        </button>
+                    </div>
+                    <div class="hint">
+                        Meeting shuru hote hi browser se <b>camera</b> aur <b>mic</b> ki permission allow karein.
+                    </div>
+                    <div class="record-info">
+                        Recording: Screen/tab + audio ko <b>.webm</b> file ke taur pe download kiya jayega.
+                    </div>
+                </div>
+
+                <div class="pill-row">
+                    <div class="pill"><span class="dot"></span> No signup required</div>
+                    <div class="pill">Live chat &amp; screen share (via Jitsi)</div>
+                </div>
+
+                <ul class="checklist">
+                    <li>
+                        <span class="check-icon">✔</span>
+                        <span>Works in modern browsers (Chrome, Edge, etc.).</span>
+                    </li>
+                    <li>
+                        <span class="check-icon">✔</span>
+                        <span>Google Meet jaisa layout – sab browser mein.</span>
+                    </li>
+                    <li>
+                        <span class="check-icon">✔</span>
+                        <span>Open-source Jitsi Meet external API use ki gayi hai.</span>
+                    </li>
+                    <li>
+                        <span class="check-icon">✔</span>
+                        <span>Built-in local screen recording (no server needed).</span>
+                    </li>
+                </ul>
+            </div>
+        </aside>
+
+        <!-- RIGHT CONTENT -->
+        <section class="content">
+            <div class="meeting-wrapper">
+                <div id="placeholder" class="meeting-placeholder">
+                    <div class="meeting-placeholder-inner">
+                        <span class="badge">New • MeetSpace Room</span>
+                        <h2>Ready when you are ✨</h2>
+                        <p>
+                            Left side pe <b>room name</b> aur <b>apna naam</b> likho, phir “Start Meeting”
+                            dabao. Ye area automatically Jitsi video call se fill ho jayega.
+                        </p>
+                    </div>
+                </div>
+
+                <div id="meet" style="display:none;"></div>
+
+                <div class="meeting-meta">
+                    <span class="tag tag-primary">LIVE STUDIO READY</span>
+                    <span class="tag">JITSI • OPEN SOURCE</span>
+                    <span class="danger-text" id="error-text"></span>
+                </div>
+            </div>
+        </section>
+    </div>
+</div>
+
+<script>
+    let api = null;
+
+    // Recording related variables
+    let mediaRecorder = null;
+    let recordedChunks = [];
+    let isRecording = false;
+    let currentRecordStream = null;
+
+    function createMeeting() {
+        const roomNameInput = document.getElementById('room-name');
+        const userNameInput = document.getElementById('user-name');
+        const errorText = document.getElementById('error-text');
+        const meetContainer = document.getElementById('meet');
+        const placeholder = document.getElementById('placeholder');
+
+        const roomName = roomNameInput.value.trim();
+        const userName = userNameInput.value.trim() || "Guest";
+
+        errorText.textContent = "";
+
+        if (!roomName) {
+            errorText.textContent = "Please enter a room name first.";
+            return;
+        }
+
+        if (typeof JitsiMeetExternalAPI === "undefined") {
+            errorText.textContent = "Jitsi API load nahi ho payi. Internet connection check karein.";
+            return;
+        }
+
+        if (api) {
+            try {
+                api.dispose();
+            } catch (e) {
+                console.warn("Error disposing previous meeting:", e);
+            }
+        }
+
+        placeholder.style.display = "none";
+        meetContainer.style.display = "block";
+
+        const domain = "meet.jit.si";
+        const options = {
+            roomName: roomName,
+            parentNode: meetContainer,
+            width: "100%",
+            height: "100%",
+            userInfo: {
+                displayName: userName
+            },
+            configOverwrite: {
+                prejoinPageEnabled: true
+            },
+            interfaceConfigOverwrite: {
+                HIDE_INVITE_MORE_HEADER: true
+            }
+        };
+
+        api = new JitsiMeetExternalAPI(domain, options);
+
+        api.addEventListeners({
+            readyToClose: () => {
+                leaveMeeting();
+            }
+        });
+    }
+
+    function leaveMeeting() {
+        const meetContainer = document.getElementById('meet');
+        const placeholder = document.getElementById('placeholder');
+
+        if (api) {
+            try {
+                api.dispose();
+            } catch (e) {
+                console.warn("Error when leaving meeting:", e);
+            }
+            api = null;
+        }
+
+        // Stop recording if still active
+        if (isRecording) {
+            stopRecording(true);
+        }
+
+        meetContainer.style.display = "none";
+        placeholder.style.display = "flex";
+    }
+
+    async function toggleRecording() {
+        const errorText = document.getElementById('error-text');
+        const recordBtn = document.getElementById('record-btn');
+
+        errorText.textContent = "";
+
+        if (!isRecording) {
+            // Start Recording
+            try {
+                const stream = await navigator.mediaDevices.getDisplayMedia({
+                    video: true,
+                    audio: true
+                });
+
+                currentRecordStream = stream;
+                recordedChunks = [];
+
+                mediaRecorder = new MediaRecorder(stream);
+
+                mediaRecorder.ondataavailable = (event) => {
+                    if (event.data && event.data.size > 0) {
+                        recordedChunks.push(event.data);
+                    }
+                };
+
+                mediaRecorder.onstop = () => {
+                    const blob = new Blob(recordedChunks, { type: 'video/webm' });
+                    const url = URL.createObjectURL(blob);
+
+                    const a = document.createElement('a');
+                    a.style.display = 'none';
+                    a.href = url;
+                    const fileName = 'meetspace-recording-' + new Date().toISOString().replace(/[:.]/g, '-') + '.webm';
+                    a.download = fileName;
+                    document.body.appendChild(a);
+                    a.click();
+                    setTimeout(() => {
+                        document.body.removeChild(a);
+                        URL.revokeObjectURL(url);
+                    }, 100);
+
+                    // Stop all tracks
+                    if (currentRecordStream) {
+                        currentRecordStream.getTracks().forEach(track => track.stop());
+                        currentRecordStream = null;
+                    }
+                };
+
+                mediaRecorder.start();
+                isRecording = true;
+                recordBtn.classList.add('active');
+                recordBtn.innerHTML = '<span>⏹</span><span>Stop Recording</span>';
+
+            } catch (err) {
+                console.error("Error starting recording:", err);
+                errorText.textContent = "Screen recording start nahi ho saki. Permission allow karein ya dusra browser try karein.";
+                isRecording = false;
+            }
+        } else {
+            // Stop Recording
+            stopRecording(false);
+        }
+    }
+
+    function stopRecording(fromLeave) {
+        const recordBtn = document.getElementById('record-btn');
+
+        if (mediaRecorder && mediaRecorder.state !== "inactive") {
+            mediaRecorder.stop();
+        }
+
+        if (currentRecordStream) {
+            currentRecordStream.getTracks().forEach(track => track.stop());
+            currentRecordStream = null;
+        }
+
+        isRecording = false;
+        if (!fromLeave) {
+            recordBtn.classList.remove('active');
+            recordBtn.innerHTML = '<span>⏺</span><span>Start Recording</span>';
+        } else {
+            // If recording stopped because meeting closed:
+            recordBtn.classList.remove('active');
+            recordBtn.innerHTML = '<span>⏺</span><span>Start Recording</span>';
+        }
+    }
+
+    window.addEventListener('load', () => {
+        document.getElementById('start-btn').addEventListener('click', createMeeting);
+        document.getElementById('leave-btn').addEventListener('click', leaveMeeting);
+        document.getElementById('record-btn').addEventListener('click', toggleRecording);
+    });
+</script>
+</body>
+</html>
